@@ -1,75 +1,402 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FaniX AI - Universal Assistant</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        darkMode: 'class', // Enable manual dark mode toggling
-        theme: {
-          extend: {
-            colors: {
-              fanix: {
-                dark: '#0f172a', // Slate 900
-                primary: '#3b82f6', // Blue 500
-                accent: '#8b5cf6', // Violet 500
-                surface: '#1e293b', // Slate 800
-              }
-            },
-            fontFamily: {
-              sans: ['Inter', 'sans-serif'],
-            },
-            animation: {
-              'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-            }
-          },
-        },
-      }
-    </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-      body {
-        font-family: 'Inter', sans-serif;
-      }
-      /* Custom Scrollbar */
-      ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-      }
-      ::-webkit-scrollbar-track {
-        background: transparent; 
-      }
-      ::-webkit-scrollbar-thumb {
-        background: #94a3b8; 
-        border-radius: 4px;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #64748b; 
-      }
-      /* Dark mode scrollbar overrides */
-      .dark ::-webkit-scrollbar-track {
-        background: #1e293b;
-      }
-      .dark ::-webkit-scrollbar-thumb {
-        background: #475569;
-      }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.32.0",
-    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.556.0",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.1/",
-    "react-markdown": "https://aistudiocdn.com/react-markdown@^10.1.0",
-    "react/": "https://aistudiocdn.com/react@^19.2.1/",
-    "react": "https://aistudiocdn.com/react@^19.2.1"
-  }
+import React, { useState, useEffect, useRef } from 'react';
+import { Send, User, Bot, Moon, Sun, Monitor, Zap, Menu, X, Shield, Star, Briefcase, Code, BookOpen } from 'lucide-react';
+
+/**
+ * FaniX AI - Universal Assistant
+ * Created by: IRFAN AHMED
+ * * A React implementation of the FaniX AI persona with theme switching and chat logic.
+ */
+
+// --- Theme Definitions ---
+const themes = {
+  dark: {
+    id: 'dark',
+    name: 'Dark Professional',
+    bg: 'bg-gray-900',
+    sidebar: 'bg-gray-950',
+    sidebarText: 'text-gray-300',
+    chatBg: 'bg-gray-900',
+    card: 'bg-gray-800',
+    text: 'text-gray-100',
+    muted: 'text-gray-400',
+    primary: 'bg-blue-600 hover:bg-blue-700',
+    accent: 'border-blue-500',
+    userBubble: 'bg-blue-600 text-white',
+    botBubble: 'bg-gray-800 text-gray-100 border border-gray-700',
+    inputBg: 'bg-gray-800 border-gray-700 text-white',
+  },
+  light: {
+    id: 'light',
+    name: 'Light Mode',
+    bg: 'bg-gray-50',
+    sidebar: 'bg-white border-r border-gray-200',
+    sidebarText: 'text-gray-600',
+    chatBg: 'bg-gray-50',
+    card: 'bg-white',
+    text: 'text-gray-900',
+    muted: 'text-gray-500',
+    primary: 'bg-emerald-600 hover:bg-emerald-700',
+    accent: 'border-emerald-500',
+    userBubble: 'bg-emerald-600 text-white',
+    botBubble: 'bg-white text-gray-800 border border-gray-200 shadow-sm',
+    inputBg: 'bg-white border-gray-300 text-gray-900',
+  },
+  blue: {
+    id: 'blue',
+    name: 'Blue Theme',
+    bg: 'bg-slate-900',
+    sidebar: 'bg-slate-950',
+    sidebarText: 'text-slate-300',
+    chatBg: 'bg-slate-900',
+    card: 'bg-slate-800',
+    text: 'text-slate-100',
+    muted: 'text-slate-400',
+    primary: 'bg-indigo-500 hover:bg-indigo-600',
+    accent: 'border-indigo-400',
+    userBubble: 'bg-indigo-500 text-white',
+    botBubble: 'bg-slate-800 text-slate-100 border border-slate-700',
+    inputBg: 'bg-slate-800 border-slate-700 text-white',
+  },
+  minimal: {
+    id: 'minimal',
+    name: 'Minimal',
+    bg: 'bg-zinc-100',
+    sidebar: 'bg-zinc-50 border-r border-zinc-200',
+    sidebarText: 'text-zinc-500',
+    chatBg: 'bg-zinc-100',
+    card: 'bg-white',
+    text: 'text-zinc-800',
+    muted: 'text-zinc-400',
+    primary: 'bg-black hover:bg-zinc-800',
+    accent: 'border-black',
+    userBubble: 'bg-black text-white',
+    botBubble: 'bg-white text-zinc-800 border border-zinc-200',
+    inputBg: 'bg-white border-zinc-200 text-zinc-800',
+  },
+};
+
+// --- Helper: Message Parser (Mock Markdown) ---
+const FormattedText = ({ text, theme }) => {
+  if (!text) return null;
+  const lines = text.split('\n');
+  return (
+    <div className="space-y-2">
+      {lines.map((line, i) => {
+        // Headers
+        if (line.startsWith('### ')) {
+          return <h3 key={i} className={`text-lg font-bold mt-2 mb-1 ${theme.text}`}>{line.replace('### ', '')}</h3>;
+        }
+        if (line.startsWith('• ')) {
+          return (
+            <div key={i} className="flex items-start ml-2">
+              <span className="mr-2">•</span>
+              <span>{line.replace('• ', '')}</span>
+            </div>
+          );
+        }
+        // Bold text simulation (very basic)
+        const parts = line.split('**');
+        if (parts.length > 1) {
+          return (
+            <p key={i} className="leading-relaxed">
+              {parts.map((part, index) => 
+                index % 2 === 1 ? <strong key={index} className="font-bold">{part}</strong> : part
+              )}
+            </p>
+          );
+        }
+        
+        return <p key={i} className="leading-relaxed min-h-[1.2em]">{line}</p>;
+      })}
+    </div>
+  );
+};
+
+export default function App() {
+  const [currentTheme, setCurrentTheme] = useState('dark');
+  const [input, setInput] = useState('');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isTyping, setIsTyping] = useState(false);
+  const scrollRef = useRef(null);
+
+  const theme = themes[currentTheme];
+
+  const [messages, setMessages] = useState([
+    {
+      id: 1,
+      sender: 'bot',
+      text: "### 👋 Hello! I am FaniX AI\n\nI was created by **IRFAN AHMED** to assist you with technology, business, coding, and more.\n\n**How can I help you today?**\n• Technology & AI\n• Programming & Development\n• Business & Freelancing\n• General Knowledge",
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    }
+  ]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, isTyping]);
+
+  // --- AI Logic Simulation (Local) ---
+  const generateResponse = (query) => {
+    const q = query.toLowerCase();
+
+    // Theme Switching Logic
+    if (q.includes('dark mode')) {
+      setCurrentTheme('dark');
+      return "✅ Theme updated successfully.\n\nI have switched to the **Dark Professional Theme**.";
+    }
+    if (q.includes('light mode')) {
+      setCurrentTheme('light');
+      return "✅ Theme updated successfully.\n\nI have switched to the **Light Mode**.";
+    }
+    if (q.includes('blue theme')) {
+      setCurrentTheme('blue');
+      return "✅ Theme updated successfully.\n\nI have switched to the **Blue Theme**.";
+    }
+    if (q.includes('minimal')) {
+      setCurrentTheme('minimal');
+      return "✅ Theme updated successfully.\n\nI have switched to the **Minimal Theme**.";
+    }
+    if (q.includes('professional theme')) {
+      setCurrentTheme('dark'); // Default professional
+      return "✅ Theme updated successfully.\n\nI have switched to the **Professional Theme**.";
+    }
+
+    // Pro/VIP Logic
+    if (q.includes('pro') || q.includes('vip') || q.includes('paid') || q.includes('premium') || q.includes('subscribe')) {
+       return "### 🔔 Upgrade to Pro\n\nVIP / Pro Access is available via our official WhatsApp Channel.\n\nJoin here for updates and access:\nhttps://whatsapp.com/channel/0029VbB2YgV9hXF0S8uyH10B";
+    }
+
+    // Identity Logic
+    if (q.includes('who are you') || q.includes('your name') || q.includes('creator')) {
+      return "### 🤖 I am FaniX AI\n\nI am a universal, intelligent AI assistant created by **IRFAN AHMED**.\n\n**My Mission:**\nTo help users from all fields with clarity and professionalism.\n\nI am **not** ChatGPT or affiliated with OpenAI. I am a unique product designed for your success.";
+    }
+
+    // Domain Specific: Tech/Coding
+    if (q.includes('code') || q.includes('programming') || q.includes('python') || q.includes('javascript') || q.includes('react')) {
+      return "### 💻 Programming Assistance\n\nI can certainly help you with coding and development.\n\n**Supported Areas:**\n• Web Development (React, Node.js)\n• Python & Data Science\n• Debugging & Optimization\n\nPlease paste your code or ask a specific question.";
+    }
+
+    // Domain Specific: Business
+    if (q.includes('business') || q.includes('money') || q.includes('earn') || q.includes('freelance')) {
+      return "### 💼 Business & Earning\n\nTo succeed in freelancing or business, consider these steps:\n\n• **Identify a Skill:** (e.g., Graphics, Writing, Coding)\n• **Build a Portfolio:** Showcase your best work.\n• **Choose a Platform:** Upwork, Fiverr, or LinkedIn.\n\nWould you like a detailed roadmap for a specific field?";
+    }
+
+    // Greeting
+    if (q.includes('hi') || q.includes('hello') || q.includes('hey')) {
+      return "Hello! I am **FaniX AI**. How can I assist you in your work or studies today?";
+    }
+
+    // Urdu Support (Simple detection)
+    if (q.includes('kese ho') || q.includes('kya haal') || q.includes('madad')) {
+      return "### 🇵🇰 Assalam-o-Alaikum\n\nMain theek hoon! Main **FaniX AI** hoon, aur main **IRFAN AHMED** ne banaya hai.\n\nBataiye main aaj aapki kaise madad kar sakta hoon?\n• Technology\n• Padhaai (Education)\n• Business";
+    }
+
+    // Default Fallback
+    return "### 💡 How can I help?\n\nI am ready to assist you. Please ask about:\n\n• **Technology & AI**\n• **Programming**\n• **Business & Growth**\n• **Education**\n\n(Tip: You can also ask me to change the theme!)";
+  };
+
+  const handleSend = () => {
+    if (!input.trim()) return;
+
+    const userMsg = {
+      id: Date.now(),
+      sender: 'user',
+      text: input,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    setInput('');
+    setIsTyping(true);
+
+    // Simulate AI delay
+    setTimeout(() => {
+      const responseText = generateResponse(userMsg.text);
+      const botMsg = {
+        id: Date.now() + 1,
+        sender: 'bot',
+        text: responseText,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      setMessages(prev => [...prev, botMsg]);
+      setIsTyping(false);
+    }, 1200);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') handleSend();
+  };
+
+  return (
+    <div className={`flex h-screen w-full font-sans transition-colors duration-300 ${theme.bg} ${theme.text} overflow-hidden`}>
+      
+      {/* Sidebar */}
+      <div className={`${isSidebarOpen ? 'w-64' : 'w-0'} transition-all duration-300 ease-in-out flex-shrink-0 flex flex-col ${theme.sidebar} border-r ${theme.id === 'dark' ? 'border-gray-800' : ''} overflow-hidden`}>
+        <div className="p-5 flex items-center space-x-3 border-b border-opacity-10 border-gray-500">
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${theme.primary}`}>
+            <Bot size={20} className="text-white" />
+          </div>
+          <div className="overflow-hidden whitespace-nowrap">
+            <h1 className={`font-bold text-lg tracking-wide ${theme.text}`}>FaniX AI</h1>
+            <p className={`text-xs ${theme.muted}`}>v2.5 Pro</p>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto py-4">
+          <div className="px-4 mb-2 text-xs font-semibold uppercase tracking-wider opacity-50">Menu</div>
+          <nav className="space-y-1 px-2">
+            {[
+              { icon: Briefcase, label: 'Business & Finance' },
+              { icon: Code, label: 'Programming' },
+              { icon: Zap, label: 'Productivity' },
+              { icon: BookOpen, label: 'Education' },
+            ].map((item, idx) => (
+              <button key={idx} className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm transition-colors hover:bg-opacity-10 hover:bg-black ${theme.sidebarText}`}>
+                <item.icon size={18} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="mt-8 px-4 mb-2 text-xs font-semibold uppercase tracking-wider opacity-50">Themes</div>
+          <nav className="space-y-1 px-2">
+            {[
+              { id: 'dark', label: 'Dark Professional', icon: Moon },
+              { id: 'light', label: 'Light Mode', icon: Sun },
+              { id: 'blue', label: 'Blue Theme', icon: Monitor },
+              { id: 'minimal', label: 'Minimal', icon: Shield },
+            ].map((t) => (
+              <button 
+                key={t.id}
+                onClick={() => {
+                  setCurrentTheme(t.id);
+                  setMessages(prev => [...prev, {
+                    id: Date.now(),
+                    sender: 'bot',
+                    text: `✅ Theme updated successfully.\n\nSwitched to **${t.label}**.`
+                  }]);
+                }}
+                className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${currentTheme === t.id ? 'bg-opacity-10 bg-white font-medium' : 'hover:bg-opacity-10 hover:bg-black'} ${theme.sidebarText}`}
+              >
+                <t.icon size={18} />
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="p-4 border-t border-opacity-10 border-gray-500">
+           <div className={`p-3 rounded-lg ${theme.card} border border-opacity-10 border-gray-500`}>
+              <p className="text-xs font-medium mb-1">Created By</p>
+              <div className="flex items-center space-x-2">
+                <div className={`w-2 h-2 rounded-full ${theme.primary}`}></div>
+                <span className="font-bold text-sm">IRFAN AHMED</span>
+              </div>
+           </div>
+        </div>
+      </div>
+
+      {/* Main Chat Area */}
+      <div className={`flex-1 flex flex-col h-full relative ${theme.chatBg}`}>
+        
+        {/* Header */}
+        <header className={`h-16 flex items-center justify-between px-4 border-b border-opacity-10 border-gray-500 ${theme.card} shadow-sm z-10`}>
+          <div className="flex items-center space-x-3">
+            <button 
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              className={`p-2 rounded-md hover:bg-opacity-10 hover:bg-black transition-colors ${theme.text}`}
+            >
+              {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+            <div className="flex flex-col">
+              <span className="font-bold leading-tight">FaniX AI</span>
+              <span className={`text-xs ${theme.muted}`}>Always here to help</span>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+             <div className={`px-3 py-1 rounded-full text-xs font-medium bg-opacity-10 ${theme.primary} text-opacity-90 ${theme.text}`}>
+               Free Mode
+             </div>
+          </div>
+        </header>
+
+        {/* Chat Messages */}
+        <div 
+          className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6"
+          ref={scrollRef}
+        >
+          {messages.map((msg) => (
+            <div 
+              key={msg.id} 
+              className={`flex w-full ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              <div className={`flex max-w-[85%] md:max-w-[70%] ${msg.sender === 'user' ? 'flex-row-reverse space-x-reverse' : 'flex-row'} space-x-3`}>
+                
+                {/* Avatar */}
+                <div className={`flex-shrink-0 w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center ${msg.sender === 'user' ? theme.muted : theme.primary} ${msg.sender === 'user' ? 'bg-opacity-20 bg-gray-500' : 'shadow-lg'}`}>
+                  {msg.sender === 'user' ? <User size={18} /> : <Bot size={20} className="text-white" />}
+                </div>
+
+                {/* Message Bubble */}
+                <div className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
+                  <div className={`px-4 py-3 md:px-5 md:py-4 rounded-2xl text-sm md:text-base shadow-sm ${msg.sender === 'user' ? `${theme.userBubble} rounded-tr-sm` : `${theme.botBubble} rounded-tl-sm`}`}>
+                    <FormattedText text={msg.text} theme={theme} />
+                  </div>
+                  <span className={`text-[10px] mt-1 px-1 ${theme.muted} opacity-70`}>
+                    {msg.sender === 'bot' ? 'FaniX AI • ' : 'You • '} {msg.timestamp}
+                  </span>
+                </div>
+
+              </div>
+            </div>
+          ))}
+
+          {isTyping && (
+            <div className="flex w-full justify-start">
+              <div className="flex items-start space-x-3">
+                 <div className={`w-8 h-8 rounded-full flex items-center justify-center ${theme.primary}`}>
+                  <Bot size={16} className="text-white" />
+                </div>
+                <div className={`px-4 py-3 rounded-2xl rounded-tl-sm ${theme.botBubble} flex items-center space-x-1`}>
+                  <div className="w-2 h-2 bg-current rounded-full animate-bounce opacity-60" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-current rounded-full animate-bounce opacity-60" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-current rounded-full animate-bounce opacity-60" style={{ animationDelay: '300ms' }}></div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Input Area */}
+        <div className={`p-4 ${theme.bg}`}>
+          <div className={`max-w-4xl mx-auto flex items-end space-x-2 rounded-xl border p-2 shadow-sm ${theme.inputBg} ${theme.accent} focus-within:ring-1 ring-opacity-50 ring-current transition-all`}>
+             <button className={`p-2 rounded-lg hover:bg-opacity-10 hover:bg-black transition text-gray-400`}>
+                <Zap size={20} />
+             </button>
+             <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Message FaniX AI..."
+                className="flex-1 bg-transparent border-none focus:ring-0 resize-none max-h-32 py-2 px-1 text-sm md:text-base outline-none"
+                rows="1"
+                style={{ minHeight: '44px' }}
+             />
+             <button 
+                onClick={handleSend}
+                disabled={!input.trim()}
+                className={`p-2.5 rounded-lg transition-all ${input.trim() ? theme.primary + ' text-white shadow-md' : 'bg-gray-700 bg-opacity-20 text-gray-400 cursor-not-allowed'}`}
+             >
+                <Send size={18} />
+             </button>
+          </div>
+          <div className={`text-center mt-2 text-[10px] ${theme.muted}`}>
+             FaniX AI can make mistakes. Consider checking important information.
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
 }
-</script>
-</head>
-  <body>
-    <div id="root"></div>
-  </body>
-</html>
